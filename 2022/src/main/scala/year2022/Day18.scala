@@ -1,12 +1,13 @@
 package year2022
 
+import scala.annotation.tailrec
 import scala.io.Source
-import scala.collection.mutable
+import scala.collection.immutable.Queue
 
 case class Point(x: Int, y: Int, z: Int)
 
 val tripletRegex = """(\d+),(\d+),(\d+)""".r
-val example = Vector(
+val example = Set(
   Point(2, 2, 2),
   Point(1, 2, 2),
   Point(3, 2, 2),
@@ -22,56 +23,29 @@ val example = Vector(
   Point(2, 3, 5)
 )
 
-//     (1,1) (1,2) (2,1) (2,2)
-//
-//      x x x x
-//      _ _ _ _
-//    x| | | | |x
-//      _ _ _ _
-//    x| |o|o| |x
-//      _ _ _ _
-//    x| | | | |x
-//      _ _ _ _
-//      x x x x
-//
-//     4
-//     +4 - 2
-//     +4 - 2
-//     +4 - 2
-//     +4 - 2
-//     +4 - 4 - 4
-
 def day18: Unit = {
-  // val input = example
-  val input: Vector[Point] = Source
+  // val cubes = example
+  val cubes: Set[Point] = Source
     .fromFile("inputs/day-18")
     .getLines
-    .map { line =>
-      line match {
-        case tripletRegex(a, b, c) => Point(a.toInt, b.toInt, c.toInt)
-        case _ => Point(0, 0, 0)
-      }
-    }
-    .toVector
+    .collect { case tripletRegex(a, b, c) => Point(a.toInt, b.toInt, c.toInt) }
+    .toSet
 
-  var n = 0
-  val seen: mutable.Set[Point] = mutable.Set.empty
-  for (cube <- input) {
-    val edges = getEdges(cube)
-    val foundEdges = seen.intersect(edges)
+  val allFaces = countFaces(cubes)
+  println(s"Part 1: ${allFaces}")
+  // example answer: 64
 
-    n += 6 - foundEdges.size * 2
-
-    seen.add(cube)
-  }
-
-  println(f"Part 1: ${n}")
-  println(f"Part 2: ...")
-  // example answers: 64
+  val bubbles: Set[Point] = getBubbles(cubes)
+  val innerFaces = countFaces(bubbles)
+  println(s"Part 2: ${allFaces - innerFaces}")
+  // example answer: 58
 }
 
-def getEdges(p: Point): Set[Point] =
-  Set(
+def countFaces(cubes: Set[Point]): Int =
+  cubes.iterator.map(c => getNeighbours(c).count(n => !cubes(n))).sum
+
+def getNeighbours(p: Point): Seq[Point] =
+  Seq(
     p.copy(x = p.x + 1),
     p.copy(x = p.x - 1),
     p.copy(y = p.y + 1),
@@ -79,3 +53,34 @@ def getEdges(p: Point): Set[Point] =
     p.copy(z = p.z + 1),
     p.copy(z = p.z - 1)
   )
+
+def getBubbles(cubes: Set[Point]): Set[Point] =
+  // Bounding box padded by 1, so the outer shell is guaranteed empty
+  val (minX, maxX) = (cubes.map(_.x).min - 1, cubes.map(_.x).max + 1)
+  val (minY, maxY) = (cubes.map(_.y).min - 1, cubes.map(_.y).max + 1)
+  val (minZ, maxZ) = (cubes.map(_.z).min - 1, cubes.map(_.z).max + 1)
+
+  def inBounds(p: Point): Boolean =
+    p.x >= minX && p.x <= maxX &&
+      p.y >= minY && p.y <= maxY &&
+      p.z >= minZ && p.z <= maxZ
+
+  @tailrec
+  def fill(queue: Queue[Point], outside: Set[Point]): Set[Point] =
+    queue.dequeueOption match
+      case None => outside
+      case Some((p, rest)) =>
+        val next =
+          getNeighbours(p).filter(n => inBounds(n) && !cubes(n) && !outside(n))
+        fill(rest.enqueueAll(next), outside ++ next)
+
+  val start = Point(minX, minY, minZ)
+  val outside = fill(Queue(start), Set(start))
+
+  for
+    x <- (minX to maxX).toSet
+    y <- minY to maxY
+    z <- minZ to maxZ
+    p = Point(x, y, z)
+    if !cubes(p) && !outside(p)
+  yield p
