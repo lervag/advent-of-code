@@ -22,6 +22,7 @@ import year2022._
     case 15 => day15
     case 16 => day16
     case 17 => day17
+    case 18 => day18
     case _ => println(s"No solution for day $day")
   }
   val after = System.currentTimeMillis
