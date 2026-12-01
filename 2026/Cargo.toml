@@ -7,6 +7,13 @@ description = "Advent of Code 2026 - year of Rust"
 default-run = "aoc"
 publish = false
 
+[lib]
+name = "aoc"
+
+[[bin]]
+name = "aoc"
+path = "src/main.rs"
+
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
@@ -19,6 +26,7 @@ regex = "1.13.2"
 opt-level = 1
 
 [profile.release]
+overflow-checks = true
 debug = "line-tables-only"
 
 # Slower to build, faster to run. Used by `mise run bench`.
