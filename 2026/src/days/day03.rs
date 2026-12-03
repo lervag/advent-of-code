@@ -1,12 +1,11 @@
-use std::collections::HashSet;
-
 use anyhow::Result;
+use fxhash::FxHashSet;
 use itertools::iproduct;
 use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
 type Point = (usize, usize);
 
-fn get_tree_positions(input: &str) -> (usize, HashSet<Point>) {
+fn get_tree_positions(input: &str) -> (usize, FxHashSet<Point>) {
     let forest_size = input.lines().count();
     let tree_positions = input
         .lines()
@@ -21,34 +20,22 @@ fn get_tree_positions(input: &str) -> (usize, HashSet<Point>) {
     (forest_size, tree_positions)
 }
 
-fn count_squares(size: usize, trees: &HashSet<Point>) -> usize {
-    let tree_map: Vec<Vec<bool>> = (0..size)
-        .map(|i| (0..size).map(|j| trees.contains(&(i, j))).collect())
-        .collect();
-
-    let is_tree = |(i, j): Point| -> bool { tree_map[i][j] };
-
+fn count_squares(size: usize, trees: &FxHashSet<Point>) -> usize {
     trees
         .iter()
         .map(|&(i, j)| {
             (1..(size - i).min(size - j))
                 .filter(|&side| {
-                    is_tree((i, j + side))
-                        && is_tree((i + side, j))
-                        && is_tree((i + side, j + side))
+                    trees.contains(&(i, j + side))
+                        && trees.contains(&(i + side, j))
+                        && trees.contains(&(i + side, j + side))
                 })
                 .count()
         })
         .sum()
 }
 
-fn count_more_squares(size: usize, trees: &HashSet<Point>) -> usize {
-    let tree_map: Vec<Vec<bool>> = (0..size)
-        .map(|i| (0..size).map(|j| trees.contains(&(i, j))).collect())
-        .collect();
-
-    let is_tree = |(i, j): Point| -> bool { tree_map[i][j] };
-
+fn count_more_squares(size: usize, trees: &FxHashSet<Point>) -> usize {
     let n = size.cast_signed();
     let to_grid = |(r, c): (isize, isize)| -> Option<Point> {
         let r = usize::try_from(r).ok()?;
@@ -69,7 +56,7 @@ fn count_more_squares(size: usize, trees: &HashSet<Point>) -> usize {
                         to_grid((i + dy - dx, j + dx + dy))?,
                     ))
                 })
-                .filter(|&(a, b, c)| is_tree(a) && is_tree(b) && is_tree(c))
+                .filter(|&(a, b, c)| trees.contains(&a) && trees.contains(&b) && trees.contains(&c))
                 .count()
         })
         .sum()
