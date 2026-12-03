@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use anyhow::Result;
 use itertools::iproduct;
+use rayon::iter::{IntoParallelIterator, ParallelIterator};
 
 type Point = (usize, usize);
 
@@ -56,7 +57,7 @@ fn count_more_squares(size: usize, trees: &HashSet<Point>) -> usize {
     };
 
     trees
-        .iter()
+        .into_par_iter()
         .map(|&(i, j)| {
             let (i, j) = (i.cast_signed(), j.cast_signed());
 
