@@ -1,29 +1,24 @@
 use anyhow::Result;
-use fxhash::FxHashSet;
 
 fn shortest_pattern(barcode: &str) -> usize {
-    let bytes = barcode.as_bytes();
-
-    for i in 1..=barcode.len() {
-        if (0..i).all(|j| {
-            bytes
-                .iter()
-                .skip(j)
-                .step_by(i)
-                .filter(|&&b| b != b'?')
-                .collect::<FxHashSet<_>>()
-                .len()
-                <= 1
-        }) {
-            return i;
-        }
-    }
-
-    0
+    (1..=barcode.len())
+        .find(|&i| {
+            (0..i).all(|j| {
+                let mut seen = [false; 256];
+                barcode
+                    .as_bytes()
+                    .iter()
+                    .skip(j)
+                    .step_by(i)
+                    .filter(|&&b| b != b'?' && !std::mem::replace(&mut seen[b as usize], true))
+                    .count()
+                    <= 1
+            })
+        })
+        .unwrap_or(0)
 }
 
 pub fn part_1(input: &str) -> Result<usize> {
-    // input is 4030 barcodes
     Ok(input.lines().map(shortest_pattern).sum())
 }
 
