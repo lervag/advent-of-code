@@ -1,29 +1,25 @@
 use anyhow::Result;
-
-const COLORS: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
-
-fn matches(barcode: &str, pattern: &str) -> bool {
-    barcode
-        .chars()
-        .zip(pattern.chars().cycle())
-        .all(|(b, c)| b == '?' || b == c)
-}
+use fxhash::FxHashSet;
 
 fn shortest_pattern(barcode: &str) -> usize {
-    let mut candidates = vec![String::new()];
+    let bytes = barcode.as_bytes();
 
-    for (i, ch) in barcode.chars().enumerate() {
-        let letters: &[char] = if ch == '?' { &COLORS } else { &[ch] };
-        candidates = candidates
-            .iter()
-            .flat_map(|s| letters.iter().map(move |l| format!("{s}{l}")))
-            .collect();
-        if candidates.iter().any(|p| matches(barcode, p)) {
-            return i + 1;
+    for i in 1..=barcode.len() {
+        if (0..i).all(|j| {
+            bytes
+                .iter()
+                .skip(j)
+                .step_by(i)
+                .filter(|&&b| b != b'?')
+                .collect::<FxHashSet<_>>()
+                .len()
+                <= 1
+        }) {
+            return i;
         }
     }
 
-    barcode.len()
+    0
 }
 
 pub fn part_1(input: &str) -> Result<usize> {
