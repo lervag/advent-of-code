@@ -1,9 +1,9 @@
-use std::collections::VecDeque;
-
 use anyhow::Result;
 
 use itertools::Itertools;
 use sscanf::{FromScanf, sscanf};
+
+const LIMIT: usize = 10_000;
 
 #[derive(FromScanf, Debug)]
 enum Button<'a> {
@@ -41,7 +41,7 @@ impl std::fmt::Display for Button<'_> {
 
 impl Button<'_> {
     fn press(&self, value: usize) -> usize {
-        let new_value = match self {
+        match self {
             Button::Append { n } => {
                 let digits = n.checked_ilog10().map_or(1, |d| d + 1);
                 n + value * 10usize.pow(digits)
@@ -51,9 +51,7 @@ impl Button<'_> {
             Button::Replace { n, m } => value.to_string().replace(n, m).parse().unwrap(),
             Button::Octal => format!("{value:o}").parse().unwrap(),
             Button::Backspace => value / 10,
-        };
-
-        if new_value > 9999 { value } else { new_value }
+        }
     }
 }
 
@@ -65,7 +63,7 @@ fn parse(input: &str) -> Vec<Button<'_>> {
 }
 
 pub fn part_1(input: &str) -> Result<usize> {
-    let buttons: Vec<Button> = parse(input);
+    let buttons = parse(input);
 
     Ok((0..=3)
         .flat_map(|k| itertools::repeat_n(buttons.iter(), k).multi_cartesian_product())
@@ -75,23 +73,23 @@ pub fn part_1(input: &str) -> Result<usize> {
 }
 
 pub fn part_2(input: &str) -> Result<usize> {
-    let buttons: Vec<Button> = parse(input);
+    let buttons = parse(input);
 
-    let mut seen = [false; 10_000];
-    let mut explore = Vec::from([0]);
+    let mut seen = [false; LIMIT];
+    let mut explore = vec![0];
 
-    while let Some(top) = explore.pop() {
+    seen[0] = true;
+    while let Some(value) = explore.pop() {
         for b in &buttons {
-            let x = b.press(top);
-            if !seen[x] && !explore.contains(&x) {
-                explore.push(x);
+            let next = b.press(value);
+            if next < LIMIT && !seen[next] {
+                seen[next] = true;
+                explore.push(next);
             }
         }
-
-        seen[top] = true;
     }
 
-    Ok((0..10_000).filter(|&i| seen[i]).sum())
+    Ok((0..LIMIT).filter(|&i| seen[i]).sum())
 }
 
 #[cfg(test)]
@@ -134,5 +132,3 @@ mod tests {
         );
     }
 }
-
-
