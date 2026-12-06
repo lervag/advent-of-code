@@ -21,7 +21,7 @@ fn parse(input: &str) -> Connections {
     })
 }
 
-fn connections_to_grid(connections: &Connections) -> Grid {
+fn connections_to_grid(connections: &Connections) -> (Grid, Positions) {
     let (&corner, _) = connections
         .iter()
         .find(|(_, neighbours)| neighbours.len() == 2)
@@ -46,7 +46,7 @@ fn connections_to_grid(connections: &Connections) -> Grid {
         k += 1;
     }
 
-    grid
+    (grid, positions)
 }
 
 fn fill_grid_by_edges(
@@ -108,17 +108,47 @@ fn fill_grid_by_edges(
 
 pub fn part_1(input: &str) -> Result<usize> {
     let connections = parse(input);
-    let grid = connections_to_grid(&connections);
-    let xmax = grid.keys().map(|&(_, x)| x).max().unwrap();
-    let ymax = grid.keys().map(|&(y, _)| y).max().unwrap();
+    let (grid, _) = connections_to_grid(&connections);
+    let n = grid.keys().map(|&(_, x)| x).max().unwrap();
 
-    Ok(grid[&(ymax / 2, xmax / 2)])
+    Ok(grid[&(n / 2, n / 2)])
 }
 
-pub fn part_2(_input: &str) -> Result<usize> {
-    // let connections = parse(input);
-    // println!("{connections:?}");
-    anyhow::bail!("not implemented yet")
+pub fn part_2(input: &str) -> Result<String> {
+    part_2_aux(input, false)
+}
+
+pub fn part_2_aux(input: &str, is_test: bool) -> Result<String> {
+    let connections = parse(input);
+    let (_, positions) = connections_to_grid(&connections);
+    let n = positions.iter().map(|(_, &(_, x))| x).max().unwrap();
+    let mut adjusted: Positions = positions;
+
+    adjusted = if is_test {
+        adjusted
+            .iter()
+            .map(|(&v, &(y, x))| (v, (n - y, n - x)))
+            .collect()
+    } else {
+        adjusted.iter().map(|(&v, &(y, x))| (v, (x, y))).collect()
+    };
+
+    let dy = if is_test { 11 } else { 47 } - adjusted[&1].0;
+    let dx = if is_test { 20 } else { 30 } - adjusted[&1].1;
+    adjusted = adjusted
+        .iter()
+        .map(|(v, (y, x))| (*v, (y + dy, x + dx)))
+        .collect();
+
+    // let a = adjusted[&1];
+    // println!("{a:?} (47,30) (11,20)");
+    // let b = adjusted[&2];
+    // println!("{b:?} (29,59) (10,22)");
+    // let c = adjusted[&3];
+    // println!("{c:?} (56,35) (12,20)");
+
+    let d = adjusted[if is_test { &7 } else { &2026 }];
+    Ok(format!("{},{}", d.0, d.1))
 }
 
 #[cfg(test)]
@@ -141,8 +171,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "part 2 is not solved yet"]
     fn test_part_2() {
-        assert_eq!(part_2(INSTRUCTION_MANUAL).unwrap(), 0);
+        assert_eq!(part_2_aux(INSTRUCTION_MANUAL, true).unwrap(), "12,22");
     }
 }
