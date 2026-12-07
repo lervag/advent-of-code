@@ -79,7 +79,23 @@ fn parse(input: &str) -> Vec<Instruction> {
         .collect()
 }
 
-fn parse_instructions(instructions: &[Instruction]) -> Positions {
+impl Instruction {
+    fn equation(&self) -> (Vec<(&str, i128)>, Point) {
+        match self {
+            Instruction::Exact { id, x, y } => (vec![(id.as_str(), 1)], Point { x: *x, y: *y }),
+            Instruction::Relative { id, id2, x, y } => (
+                vec![(id.as_str(), 1), (id2.as_str(), -1)],
+                Point { x: *x, y: *y },
+            ),
+            Instruction::Between { id, id2, id3 } => (
+                vec![(id.as_str(), 2), (id2.as_str(), -1), (id3.as_str(), -1)],
+                Point { x: 0, y: 0 },
+            ),
+        }
+    }
+}
+
+fn parse_instructions(instructions: &[Instruction]) -> (Positions, Vec<&Instruction>) {
     let mut remaining: Vec<&Instruction> = instructions.iter().collect();
     let mut positions = Positions::default();
     let mut n = 0;
@@ -112,20 +128,99 @@ fn parse_instructions(instructions: &[Instruction]) -> Positions {
         });
     }
 
-    positions
+    (positions, remaining)
+}
+
+fn gcd(a: i128, b: i128) -> i128 {
+    if b == 0 { a.abs() } else { gcd(b, a % b) }
+}
+
+fn solve_linear(remaining: &[&Instruction], positions: &Positions, target: &str) -> Option<Point> {
+    let mut columns: FxHashMap<&str, usize> = FxHashMap::default();
+    for (terms, _) in remaining.iter().map(|i| i.equation()) {
+        for (id, _) in terms {
+            if !positions.contains_key(id) {
+                let next = columns.len();
+                columns.entry(id).or_insert(next);
+            }
+        }
+    }
+    let n_unknowns = columns.len();
+    let (rhs_x, rhs_y) = (n_unknowns, n_unknowns + 1);
+
+    let mut rows: Vec<Vec<i128>> = remaining
+        .iter()
+        .map(|i| {
+            let (terms, rhs) = i.equation();
+            let mut row = vec![0; n_unknowns + 2];
+            row[rhs_x] = rhs.x.into();
+            row[rhs_y] = rhs.y.into();
+            for (id, coef) in terms {
+                if let Some(&col) = columns.get(id) {
+                    row[col] += coef;
+                } else {
+                    let known = positions[id];
+                    row[rhs_x] -= coef * i128::from(known.x);
+                    row[rhs_y] -= coef * i128::from(known.y);
+                }
+            }
+            row
+        })
+        .collect();
+
+    // Gauss–Jordan elimination
+    let mut rank = 0;
+    for col in 0..n_unknowns {
+        let Some(found) = (rank..rows.len()).find(|&i| rows[i][col] != 0) else {
+            // free unknown
+            continue;
+        };
+        rows.swap(found, rank);
+        let pivot = rows[rank].clone();
+        for (i, row) in rows.iter_mut().enumerate() {
+            let factor = row[col];
+            if i == rank || factor == 0 {
+                continue;
+            }
+            for (v, &pv) in row.iter_mut().zip(&pivot) {
+                *v = *v * pivot[col] - pv * factor;
+            }
+            let divisor = row.iter().fold(0, |acc, &v| gcd(acc, v));
+            if divisor > 1 {
+                for v in row.iter_mut() {
+                    *v /= divisor;
+                }
+            }
+        }
+        rank += 1;
+    }
+
+    let t = *columns.get(target)?;
+    let row = rows
+        .iter()
+        .find(|row| row[t] != 0 && (0..n_unknowns).all(|j| j == t || row[j] == 0))?;
+    let solve = |rhs: i128| {
+        (rhs % row[t] == 0)
+            .then(|| i32::try_from(rhs / row[t]).ok())
+            .flatten()
+    };
+    Some(Point {
+        x: solve(row[rhs_x])?,
+        y: solve(row[rhs_y])?,
+    })
 }
 
 pub fn part_1(input: &str) -> Result<String> {
     let instructions = parse(input);
-    let positions = parse_instructions(&instructions);
+    let (positions, _) = parse_instructions(&instructions);
     let shovel = positions.get("SHOVEL").context("I didn't find it!")?;
     Ok(format!("{},{}", shovel.x, shovel.y))
 }
 
 pub fn part_2(input: &str) -> Result<String> {
     let instructions = parse(input);
-    let positions = parse_instructions(&instructions);
-    let x = positions.get("X").context("I didn't find it!")?;
+    let (positions, remaining) = parse_instructions(&instructions);
+    let x = solve_linear(&remaining, &positions, "X").context("X is not determined")?;
     Ok(format!("{},{}", x.x, x.y))
 }
 
