@@ -50,6 +50,14 @@ cargo build --profile bench-release --quiet
 hyperfine -N --warmup 20 "target/bench-release/aoc runall"
 '''
 
+[tasks.bench-day]
+description = "Benchmark a single day with hyperfine (LTO build, default: today)"
+usage = 'arg "[day]" help="Day of the puzzle (default: today)"'
+run = '''
+cargo build --profile bench-release --quiet
+hyperfine -N --warmup 20 "target/bench-release/aoc run ${usage_day:-}"
+'''
+
 [tasks.fmt]
 description = "Format the code"
 run = "cargo fmt"
