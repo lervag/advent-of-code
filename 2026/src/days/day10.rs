@@ -1,4 +1,5 @@
-use std::collections::VecDeque;
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, VecDeque};
 
 use anyhow::Result;
 use fxhash::{FxHashMap, FxHashSet};
@@ -89,15 +90,19 @@ fn shelter_distances(r: &Region) -> FxHashMap<Point, usize> {
 }
 
 fn find_shelter_parallel(r: &Region) -> usize {
-    let start: Vec<Point> = r.robots.iter().copied().collect();
-
     let dist = shelter_distances(r);
-    let mut seen = FxHashSet::from_iter([start.clone()]);
-    let mut queue = VecDeque::from([(start, 0)]);
+    let min_remaining = |state: &[Point]| state.iter().map(|p| dist[p]).max().unwrap_or(0);
 
-    while let Some((current, n)) = queue.pop_front() {
+    let start: Vec<Point> = r.robots.iter().copied().collect();
+    let mut seen = FxHashSet::default();
+    let mut queue = BinaryHeap::from([Reverse((min_remaining(&start), 0, start))]);
+
+    while let Some(Reverse((_, n, current))) = queue.pop() {
         if current.iter().all(|c| r.shelters.contains(c)) {
             return n;
+        }
+        if !seen.insert(current.clone()) {
+            continue;
         }
 
         for (di, dj) in NEIGHBOURS {
@@ -109,13 +114,13 @@ fn find_shelter_parallel(r: &Region) -> usize {
                 })
                 .collect();
 
-            if seen.insert(next.clone()) {
-                queue.push_back((next, n + 1));
+            if !seen.contains(&next) {
+                queue.push(Reverse((n + 1 + min_remaining(&next), n + 1, next)));
             }
         }
     }
 
-    unreachable!("ABORT")
+    unreachable!("No solution found")
 }
 
 pub fn part_2(input: &str) -> Result<usize> {
