@@ -1,5 +1,5 @@
 [tools]
-"pipx:elf" = "1.2.0"
+"pipx:elf" = "1.2.3"
 
 [env]
 AOC_USER_AGENT = "karl.yngve@lervag.net"
