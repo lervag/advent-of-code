@@ -33,8 +33,8 @@ fn main() {
         write!(
             code,
             "    ({day}, crate::Solution {{\n        \
-             part_1: |s| {module}::part_1(s).map(|a| a.to_string()),\n        \
-             part_2: |s| {module}::part_2(s).map(|a| a.to_string()),\n    }}),\n"
+             part_1: |s| {module}::part_1(s).map(|a| ToString::to_string(&a)),\n        \
+             part_2: |s| {module}::part_2(s).map(|a| ToString::to_string(&a)),\n    }}),\n"
         )
         .unwrap();
     }
