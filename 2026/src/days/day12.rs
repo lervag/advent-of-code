@@ -1,12 +1,15 @@
 #![allow(dead_code, reason = "TODO: remove once part 1 uses the parsed rooms")]
 
 use anyhow::Result;
-use fxhash::FxHashMap;
-use std::collections::VecDeque;
+use fxhash::{FxHashMap, FxHashSet};
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, VecDeque},
+};
 
 type Point = (usize, usize);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Hash, PartialOrd, Ord, PartialEq, Eq)]
 enum Edge {
     Left,
     Top,
@@ -16,6 +19,15 @@ enum Edge {
 
 impl Edge {
     const ALL: [Self; 4] = [Self::Left, Self::Top, Self::Right, Self::Bottom];
+
+    fn opposite(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+            Self::Top => Self::Bottom,
+            Self::Bottom => Self::Top,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -130,8 +142,74 @@ fn parse(input: &str) -> FxHashMap<char, Room> {
     input.split("\n\n\n").map(parse_room).collect()
 }
 
+fn shortest(
+    map: &Recursive,
+    distances: &FxHashMap<char, Distances>,
+    from: Edge,
+    to: Edge,
+) -> Option<usize> {
+    let (size, last) = (map.size, map.size - 1);
+    let mut queue: BinaryHeap<Reverse<(usize, Edge, Option<Point>)>> = (0..size)
+        .map(|i| {
+            let start = match from {
+                Edge::Left => (i, 0),
+                Edge::Top => (0, i),
+                Edge::Right => (i, last),
+                Edge::Bottom => (last, i),
+            };
+            Reverse((0, from, Some(start)))
+        })
+        .collect();
+    let mut seen = FxHashSet::default();
+
+    while let Some(Reverse((distance, from_edge, pos))) = queue.pop() {
+        let Some((r, c)) = pos else {
+            return Some(distance);
+        };
+        if !seen.insert(((r, c), from_edge)) {
+            continue;
+        }
+        let dist = &distances[&map.get(r, c)];
+        for to_edge in Edge::ALL {
+            let Some(d) = dist[from_edge as usize][to_edge as usize] else {
+                continue;
+            };
+            let new_pos = match to_edge {
+                Edge::Left => c.checked_sub(1).map(|c| (r, c)),
+                Edge::Top => r.checked_sub(1).map(|r| (r, c)),
+                Edge::Right => (c + 1 < size).then_some((r, c + 1)),
+                Edge::Bottom => (r + 1 < size).then_some((r + 1, c)),
+            };
+            match new_pos {
+                Some(p) => queue.push(Reverse((distance + d + 1, to_edge.opposite(), Some(p)))),
+                None if to_edge == to => queue.push(Reverse((distance + d, to_edge, None))),
+                None => {}
+            }
+        }
+    }
+    None
+}
+
+fn table(map: &Recursive, distances: &FxHashMap<char, Distances>) -> Distances {
+    Edge::ALL.map(|from| Edge::ALL.map(|to| shortest(map, distances, from, to)))
+}
+
 fn deploy(room: char, rooms: &FxHashMap<char, Room>, depth: usize) -> usize {
-    0
+    if depth == 0 {
+        return rooms[&room].mundane.dist(Edge::Left, Edge::Right).unwrap();
+    }
+
+    let mut distances: FxHashMap<char, Distances> =
+        rooms.iter().map(|(&n, r)| (n, r.mundane.dist)).collect();
+
+    for _ in 1..depth {
+        distances = rooms
+            .iter()
+            .map(|(&n, r)| (n, table(&r.recursive, &distances)))
+            .collect();
+    }
+
+    shortest(&rooms[&room].recursive, &distances, Edge::Left, Edge::Right).unwrap()
 }
 
 pub fn part_1(input: &str) -> Result<usize> {
@@ -236,6 +314,7 @@ Room \"2\":
     #[test]
     fn test_part_1() {
         let rooms = parse(EX);
+        assert_eq!(deploy('T', &rooms, 0), 6);
         assert_eq!(deploy('T', &rooms, 1), 40);
         assert_eq!(deploy('T', &rooms, 9), 19_472_200);
     }
